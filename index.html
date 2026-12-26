@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Le Mans Ultimate: Native HDR Proof of Concept</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d11;
+      --surface: #131720;
+      --surface-2: #1a202c;
+      --border: #262e3d;
+      --text: #e6eaf2;
+      --muted: #98a2b3;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --pos: 50%;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px 24px;
+      margin-bottom: 18px;
+    }
+
+    .title-block h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .title-block p {
+      margin: 0;
+      max-width: 78ch;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hdr-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      white-space: nowrap;
+      align-self: flex-start;
+    }
+
+    .hdr-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .hdr-badge.is-hdr {
+      color: var(--ok);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: var(--ok-soft);
+    }
+
+    .hdr-badge.is-hdr .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+
+    .hdr-badge.is-sdr {
+      color: var(--warn);
+      border-color: rgba(251, 191, 36, 0.35);
+      background: var(--warn-soft);
+      white-space: normal;
+      max-width: 390px;
+      border-radius: 10px;
+      line-height: 1.35;
+    }
+
+    .hdr-badge.is-sdr .dot {
+      background: var(--warn);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      margin-bottom: 12px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    button:hover {
+      background: var(--surface-2);
+      border-color: #3a4559;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .right-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 0;
+      padding: 7px 11px;
+      font-size: 0.84rem;
+    }
+
+    .segmented button + button {
+      border-left: 1px solid var(--border);
+    }
+
+    .stage-shell {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      cursor: ew-resize;
+    }
+
+    .stage:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
+    .stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      display: block;
+    }
+
+    .stage img.img-sdr {
+      clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+      will-change: clip-path;
+    }
+
+    .divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--pos);
+      width: 2px;
+      background: rgba(255, 255, 255, 0.9);
+      transform: translateX(-1px);
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(15, 20, 28, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 14px;
+      letter-spacing: -1px;
+    }
+
+    .corner-label {
+      position: absolute;
+      top: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(11, 13, 17, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      font-size: 0.78rem;
+      font-weight: 600;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .corner-label.left {
+      left: 12px;
+    }
+
+    .corner-label.right {
+      right: 12px;
+    }
+
+    .stage.is-dragging .corner-label,
+    .stage.hide-labels .corner-label {
+      opacity: 0;
+    }
+
+    .loading-pill {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(11, 13, 17, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .loading-pill.is-visible {
+      opacity: 1;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .scene-caption {
+      color: var(--text);
+    }
+
+    .scene-caption span {
+      color: var(--muted);
+      margin-left: 8px;
+    }
+
+    .direct-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .direct-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .direct-links a:hover {
+      text-decoration: underline;
+    }
+
+    .size-info {
+      color: var(--muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .hints {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      color: var(--muted);
+      font-size: 0.81rem;
+    }
+
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .disclaimer {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.81rem;
+      max-width: 92ch;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title-block">
+        <h1>Le Mans Ultimate: Native HDR Proof of Concept</h1>
+        <p>
+          Side-by-side comparison of <strong>SDR (~203 nits)</strong> and <strong>HDR (~1000 nits)</strong> on identical paused replay frames.
+          Built strictly offline by modifying the game's shaders with RenoDX and Polyphony Digital's published GT7 tonemapper.
+          Not a ReShade filter, RTX HDR, Windows Auto HDR, or any other auto-HDR solution.
+        </p>
+      </div>
+      <div id="hdrBadge" class="hdr-badge is-sdr" role="status">
+        <span class="dot"></span>
+        <span id="hdrBadgeText">Checking display dynamic range...</span>
+      </div>
+    </header>
+
+    <div class="controls-bar">
+      <div class="tabs" id="sceneTabs" role="tablist" aria-label="Comparison scenes"></div>
+      <div class="right-controls">
+        <div class="segmented" role="group" aria-label="Image resolution">
+          <button id="res1080" type="button" aria-pressed="true">1080p (Fast)</button>
+          <button id="res4k" type="button" aria-pressed="false">4K (Original)</button>
+        </div>
+        <button id="toggleLabels" type="button" aria-pressed="false">Hide Labels</button>
+        <button id="toggleFullscreen" type="button">Fullscreen</button>
+      </div>
+    </div>
+
+    <div class="stage-shell">
+      <div class="stage" id="stage" aria-label="Drag horizontally to compare SDR and HDR">
+        <img id="imgHdr" class="img-hdr" alt="Le Mans Ultimate HDR render">
+        <img id="imgSdr" class="img-sdr" alt="Le Mans Ultimate SDR render">
+        <div class="divider" aria-hidden="true">
+          <div class="handle">&harr;</div>
+        </div>
+        <div class="corner-label left" id="labelLeft">SDR (~203 nits) &middot; 1080p</div>
+        <div class="corner-label right" id="labelRight">HDR (~1000 nits) &middot; 1080p</div>
+        <div class="loading-pill" id="loadingPill">Loading image pair...</div>
+      </div>
+
+      <div class="meta-bar">
+        <div class="scene-caption">
+          <strong id="sceneTitle"></strong>
+          <span id="sceneDesc"></span>
+        </div>
+        <div class="direct-links">
+          <span class="size-info" id="sizeInfo"></span>
+          <a id="linkSdr" target="_blank" rel="noopener">Open SDR PNG</a>
+          <a id="linkHdr" target="_blank" rel="noopener">Open HDR PNG</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="hints">
+      <span><kbd>Drag</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move slider (<kbd>Shift</kbd> for bigger steps)</span>
+      <span><kbd>Double-click</kbd> reset to 50%</span>
+      <span><kbd>Space</kbd> toggle full SDR / HDR</span>
+      <span><kbd>1</kbd>-<kbd>5</kbd> switch scene</span>
+      <span><kbd>R</kbd> toggle 1080p / 4K</span>
+      <span><kbd>F</kbd> fullscreen</span>
+    </div>
+
+    <p class="disclaimer">
+      All screenshots are 16-bit BT.2020 PQ PNGs with matching native <code>cICP</code> (9/16/0/1) and HDR ICC <code>cicpTag</code> metadata so Chrome and Edge decode both sides natively with full HDR peak luminance across the slider.
+      This proof of concept was built and tested strictly offline and would never be used with EAC enabled.
+    </p>
+  </div>
+
+  <script>
+    (() => {
+      const SCENES = [
+        {
+          id: 1,
+          label: "1. Goodyear Bridge Battle",
+          title: "Goodyear Bridge Battle",
+          desc: "Mustang and BMW door-to-door under the bridge (~203.6 vs ~990.0 nits).",
+          slug: "pair1-goodyear",
+          sizes: {
+            "1080p": "1080p: 8.3 MB SDR / 9.6 MB HDR",
+            "4k": "4K: 32.7 MB SDR / 29.1 MB HDR"
+          }
+        },
+        {
+          id: 2,
+          label: "2. Rolex Pit Exit",
+          title: "Rolex Pit Exit",
+          desc: "BMW exiting under the Rolex archway with lit pit lane (~203.6 vs ~990.0 nits).",
+          slug: "pair2-rolex",
+          sizes: {
+            "1080p": "1080p: 8.5 MB SDR / 9.0 MB HDR",
+            "4k": "4K: 27.8 MB SDR / 21.8 MB HDR"
+          }
+        },
+        {
+          id: 3,
+          label: "3. Le Mans Kerbs",
+          title: "Le Mans Kerbs",
+          desc: "Aston Martin #23 and Mustang over blue/yellow kerbs (~203.4 vs ~990.0 nits).",
+          slug: "pair3-kerbs",
+          sizes: {
+            "1080p": "1080p: 8.9 MB SDR / 9.2 MB HDR",
+            "4k": "4K: 32.0 MB SDR / 27.2 MB HDR"
+          }
+        },
+        {
+          id: 4,
+          label: "4. Twilight Rear Battle",
+          title: "Twilight Rear Battle",
+          desc: "Rear view under twilight sky, treeline, and floodlights (~202.8 vs ~990.0 nits).",
+          slug: "pair4-twilight",
+          sizes: {
+            "1080p": "1080p: 8.1 MB SDR / 9.5 MB HDR",
+            "4k": "4K: 30.6 MB SDR / 26.5 MB HDR"
+          }
+        },
+        {
+          id: 5,
+          label: "5. Technical Proof (Lilium)",
+          title: "Technical Proof (Lilium Analysis)",
+          desc: "Waveform and gamut proof: 203.6-nit SDR ceiling vs 990.0-nit HDR headroom.",
+          slug: "pair5-analysis",
+          sizes: {
+            "1080p": "1080p: 9.0 MB SDR / 9.4 MB HDR",
+            "4k": "4K: 31.7 MB SDR / 26.4 MB HDR"
+          }
+        }
+      ];
+
+      const stage = document.getElementById("stage");
+      const imgHdr = document.getElementById("imgHdr");
+      const imgSdr = document.getElementById("imgSdr");
+      const sceneTabs = document.getElementById("sceneTabs");
+      const sceneTitle = document.getElementById("sceneTitle");
+      const sceneDesc = document.getElementById("sceneDesc");
+      const sizeInfo = document.getElementById("sizeInfo");
+      const linkSdr = document.getElementById("linkSdr");
+      const linkHdr = document.getElementById("linkHdr");
+      const labelLeft = document.getElementById("labelLeft");
+      const labelRight = document.getElementById("labelRight");
+      const loadingPill = document.getElementById("loadingPill");
+      const res1080Btn = document.getElementById("res1080");
+      const res4kBtn = document.getElementById("res4k");
+      const toggleLabelsBtn = document.getElementById("toggleLabels");
+      const toggleFullscreenBtn = document.getElementById("toggleFullscreen");
+      const hdrBadge = document.getElementById("hdrBadge");
+      const hdrBadgeText = document.getElementById("hdrBadgeText");
+
+      let currentSceneIndex = 0;
+      let currentRes = "1080p";
+      let sliderPos = 50;
+      let dragging = false;
+      let pendingLoads = 0;
+      let loadToken = 0;
+
+      function updateHdrBadge() {
+        const isHdr = window.matchMedia && window.matchMedia("(dynamic-range: high)").matches;
+        hdrBadge.classList.toggle("is-hdr", isHdr);
+        hdrBadge.classList.toggle("is-sdr", !isHdr);
+        hdrBadgeText.textContent = isHdr
+          ? "HDR display detected"
+          : "SDR display detected - open in Chrome/Edge with Windows HDR enabled to see full peak luminance";
+      }
+
+      if (window.matchMedia) {
+        const mq = window.matchMedia("(dynamic-range: high)");
+        if (mq.addEventListener) {
+          mq.addEventListener("change", updateHdrBadge);
+        }
+      }
+      updateHdrBadge();
+
+      function setPos(percent) {
+        sliderPos = Math.max(0, Math.min(100, percent));
+        stage.style.setProperty("--pos", sliderPos.toFixed(3) + "%");
+      }
+
+      function updateHash() {
+        const sceneNum = SCENES[currentSceneIndex].id;
+        const hash = currentRes === "4k" ? `#${sceneNum}-4k` : `#${sceneNum}`;
+        if (window.location.hash !== hash) {
+          history.replaceState(null, "", hash);
+        }
+      }
+
+      function readInitialState() {
+        const params = new URLSearchParams(window.location.search);
+        const qScene = parseInt(params.get("scene"), 10);
+        const qRes = params.get("res");
+        if (qScene >= 1 && qScene <= SCENES.length) {
+          currentSceneIndex = qScene - 1;
+        }
+        if (qRes === "4k" || qRes === "1080p") {
+          currentRes = qRes;
+        }
+        const m = window.location.hash.match(/^#([1-5])(?:-(4k|1080p))?$/i);
+        if (m) {
+          currentSceneIndex = parseInt(m[1], 10) - 1;
+          if (m[2]) {
+            currentRes = m[2].toLowerCase();
+          }
+        }
+      }
+
+      function setLoadingState(active) {
+        loadingPill.classList.toggle("is-visible", active);
+      }
+
+      function loadCurrentPair() {
+        const scene = SCENES[currentSceneIndex];
+        const resLabel = currentRes === "4k" ? "4K" : "1080p";
+        const sdrPath = `images/${currentRes}/${scene.slug}-sdr-${currentRes}.png`;
+        const hdrPath = `images/${currentRes}/${scene.slug}-hdr-${currentRes}.png`;
+
+        sceneTitle.textContent = scene.title;
+        sceneDesc.textContent = scene.desc;
+        sizeInfo.textContent = scene.sizes[currentRes];
+        linkSdr.href = sdrPath;
+        linkHdr.href = hdrPath;
+        labelLeft.textContent = `SDR (~203 nits) · ${resLabel}`;
+        labelRight.textContent = `HDR (~1000 nits) · ${resLabel}`;
+
+        Array.from(sceneTabs.children).forEach((btn, idx) => {
+          btn.setAttribute("aria-pressed", idx === currentSceneIndex ? "true" : "false");
+        });
+        res1080Btn.setAttribute("aria-pressed", currentRes === "1080p" ? "true" : "false");
+        res4kBtn.setAttribute("aria-pressed", currentRes === "4k" ? "true" : "false");
+
+        updateHash();
+
+        const token = ++loadToken;
+        pendingLoads = 2;
+        loadingPill.textContent = `Loading ${resLabel} pair...`;
+        setLoadingState(true);
+
+        const onDone = () => {
+          if (token !== loadToken) return;
+          pendingLoads = Math.max(0, pendingLoads - 1);
+          if (pendingLoads === 0) {
+            setLoadingState(false);
+          }
+        };
+
+        imgHdr.onload = onDone;
+        imgHdr.onerror = onDone;
+        imgSdr.onload = onDone;
+        imgSdr.onerror = onDone;
+
+        imgHdr.src = hdrPath;
+        imgSdr.src = sdrPath;
+
+        if (imgHdr.complete && imgHdr.naturalWidth > 0) onDone();
+        if (imgSdr.complete && imgSdr.naturalWidth > 0) onDone();
+      }
+
+      SCENES.forEach((scene, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "tab");
+        btn.textContent = scene.label;
+        btn.addEventListener("click", () => {
+          if (currentSceneIndex === idx) return;
+          currentSceneIndex = idx;
+          loadCurrentPair();
+        });
+        sceneTabs.appendChild(btn);
+      });
+
+      res1080Btn.addEventListener("click", () => {
+        if (currentRes === "1080p") return;
+        currentRes = "1080p";
+        loadCurrentPair();
+      });
+
+      res4kBtn.addEventListener("click", () => {
+        if (currentRes === "4k") return;
+        currentRes = "4k";
+        loadCurrentPair();
+      });
+
+      toggleLabelsBtn.addEventListener("click", () => {
+        const hidden = stage.classList.toggle("hide-labels");
+        toggleLabelsBtn.setAttribute("aria-pressed", hidden ? "true" : "false");
+        toggleLabelsBtn.textContent = hidden ? "Show Labels" : "Hide Labels";
+      });
+
+      toggleFullscreenBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          stage.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        toggleFullscreenBtn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+      });
+
+      function posFromClientX(clientX) {
+        const rect = stage.getBoundingClientRect();
+        if (rect.width <= 0) return sliderPos;
+        return ((clientX - rect.left) / rect.width) * 100;
+      }
+
+      stage.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        dragging = true;
+        stage.classList.add("is-dragging");
+        stage.setPointerCapture(e.pointerId);
+        setPos(posFromClientX(e.clientX));
+      });
+
+      stage.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        setPos(posFromClientX(e.clientX));
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        stage.classList.remove("is-dragging");
+        try {
+          stage.releasePointerCapture(e.pointerId);
+        } catch {}
+      }
+
+      stage.addEventListener("pointerup", endDrag);
+      stage.addEventListener("pointercancel", endDrag);
+
+      stage.addEventListener("dblclick", () => setPos(50));
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setPos(sliderPos - (e.shiftKey ? 10 : 2));
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setPos(sliderPos + (e.shiftKey ? 10 : 2));
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          setPos(sliderPos >= 50 ? 0 : 100);
+        } else if (e.key >= "1" && e.key <= "5") {
+          currentSceneIndex = parseInt(e.key, 10) - 1;
+          loadCurrentPair();
+        } else if (e.key === "r" || e.key === "R") {
+          currentRes = currentRes === "1080p" ? "4k" : "1080p";
+          loadCurrentPair();
+        } else if (e.key === "f" || e.key === "F") {
+          if (!document.fullscreenElement) {
+            stage.requestFullscreen().catch(() => {});
+          } else {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      });
+
+      window.addEventListener("hashchange", () => {
+        const prevIdx = currentSceneIndex;
+        const prevRes = currentRes;
+        readInitialState();
+        if (prevIdx !== currentSceneIndex || prevRes !== currentRes) {
+          loadCurrentPair();
+        }
+      });
+
+      readInitialState();
+      setPos(50);
+      loadCurrentPair();
+    })();
+  </script>
+</body>
+</html>
