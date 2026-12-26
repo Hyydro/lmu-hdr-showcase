@@ -21,7 +21,7 @@ Open the link above in **Google Chrome** or **Microsoft Edge** on an HDR display
 
 | # | Scene | SDR MaxCLL | HDR MaxCLL |
 |---|---|---|---|
-| 1 | Goodyear Bridge Battle | 203.6 nits | 990.0 nits |
+| 1 | Door-to-Door Battle | 203.6 nits | 990.0 nits |
 | 2 | Rolex Pit Exit | 203.6 nits | 990.0 nits |
 | 3 | Le Mans Kerbs | 203.4 nits | 990.0 nits |
 | 4 | Twilight Rear Battle | 202.8 nits | 990.0 nits |
